@@ -1,0 +1,157 @@
+# openai-batch Development Plan
+
+## Goal
+
+A Python package (`openai-batch`) that eliminates the boilerplate of OpenAI's Batch API. The raw API requires ~50 lines and 7 manual steps every time; this library does it in ~10.
+
+## Use Cases
+
+1. **LLM as a Judge** — batch evaluation of model/prompt quality across large datasets
+2. **Synthetic Data Generation** — generate large volumes of structured data cost-efficiently
+3. **Bulk Document Labelling, Extraction, or Summarization** — process large document sets in one API call
+4. **Bulk Content Generation** — marketing, social media, content pipelines
+5. **Bulk Content Transformation** — translation, paraphrasing, reformatting
+
+---
+
+## MVP (v0.1.0) — Implemented
+
+Core lifecycle: build → submit → wait → parse.
+
+### Public API
+
+```python
+from openai_batch import BatchRequestBuilder, BatchJob, BatchResult, BatchResultItem, BatchJobError
+```
+
+| Class | Responsibility |
+|---|---|
+| `BatchRequestBuilder` | Accumulate requests, write JSONL, submit as a batch |
+| `BatchJob` | Hold batch/file IDs, poll until terminal state, return results |
+| `BatchResult` | Iterate succeeded/failed items, parse into Pydantic models |
+| `BatchResultItem` | Single result: `custom_id`, `content`, `error`, `raw_response` |
+| `BatchJobError` | Raised when batch ends in `failed`, `expired`, or `cancelled` state |
+
+### Key Design Decisions
+
+- **`.submit()` on the builder** — enforces the correct lifecycle; no dangling `BatchJob` construction
+- **Tempfile in `.submit()`** — user never manages a JSONL file path just to do a submit
+- **Both `output_file_id` + `error_file_id` fetched** — partial failures surface in `result.failed` rather than crashing
+- **`raw_response` on `BatchResultItem`** — exposes full `response.body` for logprobs, usage, finish_reason access
+- **`BatchResult` is eagerly materialised** — sufficient for batch sizes the API supports (up to 50k requests)
+
+### Usage Example
+
+```python
+from openai import OpenAI
+from openai_batch import BatchRequestBuilder, BatchJobError
+from pydantic import BaseModel
+
+client = OpenAI()
+
+class Persona(BaseModel):
+    name: str
+    age_range: str
+
+builder = BatchRequestBuilder()
+for post in posts:
+    builder.add(
+        messages=[{"role": "system", "content": PROMPT.format(post=post)}],
+        model="gpt-4o",
+        response_format={...},
+        custom_id=f"post-{post.id}",  # optional; auto-generated if omitted
+    )
+
+job = builder.submit(client, description="persona generation")
+
+result = job.wait(
+    poll_interval=60,
+    on_progress=lambda b: print(b.status, b.request_counts.completed),
+)
+
+personas = result.parse(Persona)
+
+for item in result.failed:
+    print(item.custom_id, item.error)
+```
+
+---
+
+## Beta (v0.2.0) — Implemented
+
+### Local `BatchRegistry` (SQLite)
+
+Persist batch/file IDs locally so jobs can be reconnected across sessions. Eliminates the `file_ids.json` / `batch_ids.json` pattern users currently manage by hand.
+
+```python
+from openai_batch import BatchRegistry
+
+registry = BatchRegistry()            # stores to ~/.openai_batch/ by default
+job = registry.get("persona generation")
+result = job.wait()
+```
+
+### `.join(inputs, key)` — Input/Output Correlation
+
+Map results back to original input objects by `custom_id`, removing the manual string-splitting pattern.
+
+```python
+for item in result.join(posts, key=lambda p: p.id):
+    print(item.input.content, item.output.name)
+```
+
+---
+
+## Beta (v0.3.0) — Implemented
+
+### Auto-retry on Transient API Errors
+
+All OpenAI API calls wrapped with exponential backoff + full jitter. Covers connection errors, timeouts, 429 rate limits, 5xx server errors. Auth errors (401) get one retry based on observed transient failures.
+
+```python
+# Transparent — no user-facing API change
+job = builder.submit(client)   # files.create + batches.create both retry
+result = job.wait()            # batches.retrieve + files.content both retry
+```
+
+### Structured Exception Hierarchy
+
+```python
+from openai_batch import (
+    OpenAIBatchError,       # base
+    BatchTransientError,    # retries exhausted (429/5xx/connection)
+    BatchAuthError,         # 401 after single retry
+    BatchValidationError,   # 400/422 — non-retryable
+    BatchJobError,          # batch ended in failed/expired/cancelled
+    BatchParseError,        # output parsing failure
+)
+```
+
+### Unit Test Suite
+
+`tests/test_retry.py` — 11 tests covering all retry scenarios. Fully mocked, no network access required.
+
+---
+
+## Release (v1.0.0) — In Progress
+
+| Feature | Status | Value |
+|---|---|---|
+| CLI (`openai-batch list/status/download/cancel`) | **Implemented** | Ops-level visibility without writing code |
+| Async support (`await job.await_completion()`) | Planned | Better for server/notebook workflows |
+| Cost estimation before submission | Planned | Budget awareness |
+| Request deduplication by content hash | Planned | Avoid re-submitting identical requests |
+
+### CLI — Implemented
+
+Zero-dependency command-line interface (uses stdlib `argparse`). Entry point: `openai-batch`.
+
+```bash
+openai-batch list                          # show all tracked batches (no API call)
+openai-batch status batch_abc123           # live status from OpenAI API
+openai-batch cancel batch_abc123           # cancel a running batch
+openai-batch download batch_abc123         # JSONL to stdout
+openai-batch download batch_abc123 -o out.jsonl  # JSONL to file
+```
+
+`tests/test_cli.py` — 10 unit tests, fully mocked.
