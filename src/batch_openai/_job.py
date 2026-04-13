@@ -6,10 +6,10 @@ from typing import Any
 
 from openai import OpenAI
 
-from openai_batch._constants import TERMINAL_STATES
-from openai_batch._exceptions import BatchJobError
-from openai_batch._result import BatchResult
-from openai_batch._retry import with_retry
+from batch_openai._constants import TERMINAL_STATES
+from batch_openai._exceptions import BatchJobError
+from batch_openai._result import BatchResult
+from batch_openai._retry import with_retry
 
 logger = logging.getLogger(__name__)
 

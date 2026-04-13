@@ -9,7 +9,7 @@ from unittest.mock import MagicMock
 import openai
 import pytest
 
-from openai_batch._retry import _backoff_seconds, classify_error, with_retry
+from batch_openai._retry import _backoff_seconds, classify_error, with_retry
 
 # ---------------------------------------------------------------------------
 # Helpers: build fake openai exceptions without real httpx objects
@@ -38,7 +38,7 @@ def _make_timeout_error() -> openai.APITimeoutError:
 
 def test_fail_once_then_succeed(mocker):
     """APIConnectionError on first call; second call succeeds."""
-    mocker.patch("openai_batch._retry.time.sleep")
+    mocker.patch("batch_openai._retry.time.sleep")
 
     sentinel = object()
     call_count = 0
@@ -63,7 +63,7 @@ def test_fail_once_then_succeed(mocker):
 
 def test_rate_limit_then_succeed(mocker):
     """RateLimitError (429) on first call; second call succeeds."""
-    mocker.patch("openai_batch._retry.time.sleep")
+    mocker.patch("batch_openai._retry.time.sleep")
 
     sentinel = object()
     call_count = 0
@@ -88,7 +88,7 @@ def test_rate_limit_then_succeed(mocker):
 
 def test_internal_server_error_then_succeed(mocker):
     """InternalServerError (500) on first call; second call succeeds."""
-    mocker.patch("openai_batch._retry.time.sleep")
+    mocker.patch("batch_openai._retry.time.sleep")
 
     sentinel = object()
     call_count = 0
@@ -113,7 +113,7 @@ def test_internal_server_error_then_succeed(mocker):
 
 def test_timeout_then_succeed(mocker):
     """APITimeoutError on first call; second call succeeds."""
-    mocker.patch("openai_batch._retry.time.sleep")
+    mocker.patch("batch_openai._retry.time.sleep")
 
     sentinel = object()
     call_count = 0
@@ -142,7 +142,7 @@ def test_auth_error_does_not_loop(mocker):
     After one retry that also fails, the error propagates.
     Total calls: 2, not infinite.
     """
-    mocker.patch("openai_batch._retry.time.sleep")
+    mocker.patch("batch_openai._retry.time.sleep")
 
     call_count = 0
 
@@ -164,7 +164,7 @@ def test_auth_error_does_not_loop(mocker):
 
 def test_bad_request_not_retried(mocker):
     """BadRequestError (400) is non-retryable — propagates on first call."""
-    sleep_mock = mocker.patch("openai_batch._retry.time.sleep")
+    sleep_mock = mocker.patch("batch_openai._retry.time.sleep")
 
     call_count = 0
 

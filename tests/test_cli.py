@@ -1,5 +1,5 @@
 """
-Unit tests for the openai-batch CLI.
+Unit tests for the batch-openai CLI.
 
 All OpenAI API calls and registry I/O are mocked — no network or disk access required.
 """
@@ -10,8 +10,8 @@ from unittest.mock import MagicMock
 
 import pytest
 
-from openai_batch._cli import cmd_cancel, cmd_download, cmd_list, cmd_status
-from openai_batch._registry import BatchRecord
+from batch_openai._cli import cmd_cancel, cmd_download, cmd_list, cmd_status
+from batch_openai._registry import BatchRecord
 
 # ---------------------------------------------------------------------------
 # Helpers
@@ -64,7 +64,7 @@ def _fake_batch(
 
 
 def test_list_empty(mocker, capsys):
-    mocker.patch("openai_batch._cli.BatchRegistry.list", return_value=[])
+    mocker.patch("batch_openai._cli.BatchRegistry.list", return_value=[])
     cmd_list(_args())
     assert "No batches tracked." in capsys.readouterr().out
 
@@ -74,7 +74,7 @@ def test_list_with_records(mocker, capsys):
         _record("batch_abc123", "persona gen", "completed"),
         _record("batch_xyz456", None, "in_progress"),
     ]
-    mocker.patch("openai_batch._cli.BatchRegistry.list", return_value=records)
+    mocker.patch("batch_openai._cli.BatchRegistry.list", return_value=records)
     cmd_list(_args())
     out = capsys.readouterr().out
     assert "batch_abc123" in out
@@ -85,7 +85,7 @@ def test_list_with_records(mocker, capsys):
 
 
 def test_list_header_printed(mocker, capsys):
-    mocker.patch("openai_batch._cli.BatchRegistry.list", return_value=[_record()])
+    mocker.patch("batch_openai._cli.BatchRegistry.list", return_value=[_record()])
     cmd_list(_args())
     out = capsys.readouterr().out
     assert "BATCH ID" in out
@@ -100,10 +100,10 @@ def test_list_header_printed(mocker, capsys):
 
 def test_status_prints_fields(mocker, capsys):
     batch = _fake_batch()
-    mocker.patch("openai_batch._cli._make_client", return_value=MagicMock(
+    mocker.patch("batch_openai._cli._make_client", return_value=MagicMock(
         batches=MagicMock(retrieve=MagicMock(return_value=batch))
     ))
-    mocker.patch("openai_batch._cli.BatchRegistry.update_status")
+    mocker.patch("batch_openai._cli.BatchRegistry.update_status")
     cmd_status(_args(batch_id="batch_abc"))
     out = capsys.readouterr().out
     assert "batch_abc" in out
@@ -117,11 +117,11 @@ def test_status_prints_fields(mocker, capsys):
 def test_status_untracked_batch_does_not_raise(mocker, capsys):
     """update_status KeyError is swallowed — batch need not be in registry."""
     batch = _fake_batch()
-    mocker.patch("openai_batch._cli._make_client", return_value=MagicMock(
+    mocker.patch("batch_openai._cli._make_client", return_value=MagicMock(
         batches=MagicMock(retrieve=MagicMock(return_value=batch))
     ))
     mocker.patch(
-        "openai_batch._cli.BatchRegistry.update_status",
+        "batch_openai._cli.BatchRegistry.update_status",
         side_effect=KeyError("not found"),
     )
     cmd_status(_args(batch_id="batch_abc"))  # must not raise
@@ -136,8 +136,8 @@ def test_status_untracked_batch_does_not_raise(mocker, capsys):
 def test_cancel_calls_api(mocker, capsys):
     batch = _fake_batch(status="cancelling")
     client_mock = MagicMock(batches=MagicMock(cancel=MagicMock(return_value=batch)))
-    mocker.patch("openai_batch._cli._make_client", return_value=client_mock)
-    mocker.patch("openai_batch._cli.BatchRegistry.update_status")
+    mocker.patch("batch_openai._cli._make_client", return_value=client_mock)
+    mocker.patch("batch_openai._cli.BatchRegistry.update_status")
     cmd_cancel(_args(batch_id="batch_abc"))
     client_mock.batches.cancel.assert_called_once_with("batch_abc")
     assert "cancelling" in capsys.readouterr().out
@@ -150,7 +150,7 @@ def test_cancel_calls_api(mocker, capsys):
 
 def test_download_not_terminal_exits(mocker):
     batch = _fake_batch(status="in_progress")
-    mocker.patch("openai_batch._cli._make_client", return_value=MagicMock(
+    mocker.patch("batch_openai._cli._make_client", return_value=MagicMock(
         batches=MagicMock(retrieve=MagicMock(return_value=batch))
     ))
     with pytest.raises(SystemExit) as exc:
@@ -165,7 +165,7 @@ def test_download_writes_stdout(mocker, capsys):
         batches=MagicMock(retrieve=MagicMock(return_value=batch)),
         files=MagicMock(content=MagicMock(return_value=content)),
     )
-    mocker.patch("openai_batch._cli._make_client", return_value=client_mock)
+    mocker.patch("batch_openai._cli._make_client", return_value=client_mock)
     cmd_download(_args(batch_id="batch_abc", output=None))
     out = capsys.readouterr().out
     assert '{"custom_id":"r1"}' in out
@@ -179,7 +179,7 @@ def test_download_writes_file(mocker, tmp_path, capsys):
         batches=MagicMock(retrieve=MagicMock(return_value=batch)),
         files=MagicMock(content=MagicMock(return_value=content)),
     )
-    mocker.patch("openai_batch._cli._make_client", return_value=client_mock)
+    mocker.patch("batch_openai._cli._make_client", return_value=client_mock)
     out_file = tmp_path / "results.jsonl"
     cmd_download(_args(batch_id="batch_abc", output=str(out_file)))
     assert out_file.read_text(encoding="utf-8") == '{"custom_id":"r1"}\n'
@@ -200,7 +200,7 @@ def test_download_merges_output_and_error_files(mocker, capsys):
         batches=MagicMock(retrieve=MagicMock(return_value=batch)),
         files=MagicMock(content=MagicMock(side_effect=_files_content)),
     )
-    mocker.patch("openai_batch._cli._make_client", return_value=client_mock)
+    mocker.patch("batch_openai._cli._make_client", return_value=client_mock)
     cmd_download(_args(batch_id="batch_abc", output=None))
     out = capsys.readouterr().out
     assert '{"custom_id":"r1"}' in out

@@ -1,8 +1,8 @@
 """
-Persona Generation — Before (raw OpenAI API, no openai-batch)
+Persona Generation — Before (raw OpenAI API, no batch-openai)
 -------------------------------------------------------------
 Generates structured user personas from forum posts using strict JSON schema output.
-This is the "before" version. The "after" using openai-batch is at:
+This is the "before" version. The "after" using batch-openai is at:
 src/examples/after/persona_generation.py
 
 Same data, same output, same domain logic — only the batch lifecycle differs.
@@ -170,7 +170,7 @@ def main() -> None:
 
     # ------------------------------------------------------------------
     # 5. Persist the batch ID to disk so the process can be restarted
-    #    (openai-batch handles this automatically via BatchRegistry)
+    #    (batch-openai handles this automatically via BatchRegistry)
     # ------------------------------------------------------------------
     state_path = Path("./persona_batch_state.json")
     with open(state_path, "w", encoding="utf-8") as f:

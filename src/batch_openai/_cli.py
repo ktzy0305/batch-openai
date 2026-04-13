@@ -5,8 +5,8 @@ from pathlib import Path
 from dotenv import load_dotenv
 from openai import OpenAI
 
-from openai_batch._constants import TERMINAL_STATES
-from openai_batch._registry import BatchRegistry
+from batch_openai._constants import TERMINAL_STATES
+from batch_openai._registry import BatchRegistry
 
 # ---------------------------------------------------------------------------
 # Helpers
@@ -117,14 +117,14 @@ def cmd_download(args: argparse.Namespace) -> None:
 
 def main() -> None:
     parser = argparse.ArgumentParser(
-        prog="openai-batch",
+        prog="batch-openai",
         description="Manage OpenAI batch jobs via the local registry and API.",
     )
     parser.add_argument(
         "--registry",
         metavar="PATH",
         default=None,
-        help="Registry directory (default: ~/.openai_batch)",
+        help="Registry directory (default: ~/.batch_openai)",
     )
 
     sub = parser.add_subparsers(dest="command", required=True)

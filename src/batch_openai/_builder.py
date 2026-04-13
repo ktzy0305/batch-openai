@@ -7,9 +7,9 @@ from typing import Any
 
 from openai import OpenAI
 
-from openai_batch._constants import DEFAULT_MODEL
-from openai_batch._job import BatchJob
-from openai_batch._retry import with_retry
+from batch_openai._constants import DEFAULT_MODEL
+from batch_openai._job import BatchJob
+from batch_openai._retry import with_retry
 
 logger = logging.getLogger(__name__)
 

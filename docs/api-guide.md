@@ -1,9 +1,9 @@
 # API Guide
 
-Complete reference for all public classes in `openai-batch`.
+Complete reference for all public classes in `batch-openai`.
 
 ```python
-from openai_batch import (
+from batch_openai import (
     BatchRequestBuilder,
     BatchJob,
     BatchResult,
@@ -27,7 +27,7 @@ from openai_batch import (
 Accumulates chat completion requests and submits them as a single batch.
 
 ```python
-from openai_batch import BatchRequestBuilder
+from batch_openai import BatchRequestBuilder
 
 builder = BatchRequestBuilder()
 ```
@@ -255,10 +255,10 @@ print(usage["prompt_tokens"], usage["completion_tokens"])
 
 ## BatchRegistry
 
-Persists batch IDs and metadata in a local SQLite database so jobs can be reconnected after a process restart. Default location: `~/.openai_batch/registry.db`.
+Persists batch IDs and metadata in a local SQLite database so jobs can be reconnected after a process restart. Default location: `~/.batch_openai/registry.db`.
 
 ```python
-from openai_batch import BatchRegistry
+from batch_openai import BatchRegistry
 
 registry = BatchRegistry()                      # default path
 registry = BatchRegistry("./my_project/.batch") # custom path
@@ -334,7 +334,7 @@ OpenAIBatchError
 | `BatchParseError` | `.custom_id` | Response content failed Pydantic `model_validate_json()` |
 
 ```python
-from openai_batch import OpenAIBatchError, BatchJobError, BatchTransientError, BatchValidationError
+from batch_openai import OpenAIBatchError, BatchJobError, BatchTransientError, BatchValidationError
 
 try:
     result = job.wait()
@@ -409,7 +409,7 @@ for doc in documents:
 # Session 1 — submit and track
 job = builder.submit(client, description="overnight run")
 registry.track(job)
-print(job.batch_id)  # copy this, or find it later with `openai-batch list`
+print(job.batch_id)  # copy this, or find it later with `batch-openai list`
 
 # Session 2 — reconnect
 job = registry.get("batch_abc123", client)

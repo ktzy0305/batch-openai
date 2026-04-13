@@ -1,5 +1,5 @@
-from openai_batch._builder import BatchRequestBuilder
-from openai_batch._exceptions import (
+from batch_openai._builder import BatchRequestBuilder
+from batch_openai._exceptions import (
     BatchAuthError,
     BatchJobError,
     BatchParseError,
@@ -7,9 +7,9 @@ from openai_batch._exceptions import (
     BatchValidationError,
     OpenAIBatchError,
 )
-from openai_batch._job import BatchJob
-from openai_batch._registry import BatchRecord, BatchRegistry
-from openai_batch._result import BatchResult, BatchResultItem, JoinedItem
+from batch_openai._job import BatchJob
+from batch_openai._registry import BatchRecord, BatchRegistry
+from batch_openai._result import BatchResult, BatchResultItem, JoinedItem
 
 __all__ = [
     "BatchRequestBuilder",

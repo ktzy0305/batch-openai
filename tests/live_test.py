@@ -1,5 +1,5 @@
 """
-Live end-to-end test for openai-batch (MVP + v1).
+Live end-to-end test for batch-openai (MVP + v1).
 Run with: python src/live_test.py
 Requires OPENAI_API_KEY to be set.
 """
@@ -12,7 +12,7 @@ from dotenv import load_dotenv
 from openai import OpenAI
 from pydantic import BaseModel, ConfigDict
 
-from openai_batch import (
+from batch_openai import (
     BatchJob,
     BatchJobError,
     BatchRegistry,

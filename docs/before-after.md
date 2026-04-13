@@ -1,6 +1,6 @@
-# Before vs After: openai-batch
+# Before vs After: batch-openai
 
-This document compares two scripts written without `openai-batch` against their equivalent implementations using the library. Both pairs use identical data, models, and output — only the batch lifecycle differs.
+This document compares two scripts written without `batch-openai` against their equivalent implementations using the library. Both pairs use identical data, models, and output — only the batch lifecycle differs.
 
 - Before: [`src/examples/before/`](../src/examples/before/)
 - After: [`src/examples/after/`](../src/examples/after/)

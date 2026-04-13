@@ -1,11 +1,11 @@
 """
-LLM as an Evaluator — After (using openai-batch)
+LLM as an Evaluator — After (using batch-openai)
 -------------------------------------------------
 Evaluates AI therapist conversations on 8 quality aspects using GPT logprobs.
 This is the "after" version of docs/before/llm_as_an_evaluator.py.
 
 The batch lifecycle (build → submit → wait → parse) is reduced from
-~80 lines of boilerplate to ~26 using openai-batch.
+~80 lines of boilerplate to ~26 using batch-openai.
 
 Run:   python src/examples/llm_evaluator.py
 Needs: OPENAI_API_KEY in environment or .env file.
@@ -18,7 +18,7 @@ from typing import Any
 from dotenv import load_dotenv
 from openai import OpenAI
 
-from openai_batch import BatchRegistry, BatchRequestBuilder
+from batch_openai import BatchRegistry, BatchRequestBuilder
 
 # gpt-4o-mini supports logprobs; use gpt-4o to match the original exactly
 MODEL = "gpt-4o-mini"

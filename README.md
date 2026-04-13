@@ -1,4 +1,4 @@
-# openai-batch
+# batch-openai
 
 <div>
     <img src="https://img.shields.io/badge/python-%3E%3D3.11-blue"/>
@@ -15,13 +15,13 @@ It provides a `BatchRequestBuilder` for constructing batch requests, a `BatchJob
 ## Installation
 
 ```bash
-pip install openai-batch
+pip install batch-openai
 ```
 
 Or with [uv](https://github.com/astral-sh/uv):
 
 ```bash
-uv add openai-batch
+uv add batch-openai
 ```
 
 **Note:** Requires Python 3.11+ and an `OPENAI_API_KEY` environment variable.
@@ -30,7 +30,7 @@ uv add openai-batch
 
 ```python
 from openai import OpenAI
-from openai_batch import BatchRequestBuilder, BatchJobError
+from batch_openai import BatchRequestBuilder, BatchJobError
 
 client = OpenAI()
 
@@ -91,7 +91,7 @@ Use `result.parse(Model)` to validate responses directly into a Pydantic model:
 from copy import deepcopy
 
 from pydantic import BaseModel
-from openai_batch import BatchRequestBuilder
+from batch_openai import BatchRequestBuilder
 
 class Summary(BaseModel):
     # This is required to enable strict mode in the JSON schema,
@@ -155,10 +155,10 @@ for item in joined:
 
 ## Tracking Jobs Across Sessions
 
-Use `BatchRegistry` to persist batch IDs locally (stored in `~/.openai_batch/registry.db`):
+Use `BatchRegistry` to persist batch IDs locally (stored in `~/.batch_openai/registry.db`):
 
 ```python
-from openai_batch import BatchRegistry
+from batch_openai import BatchRegistry
 
 registry = BatchRegistry()
 
@@ -171,7 +171,7 @@ job = registry.get("batch_abc123", client)
 result = job.wait()
 
 # Or reconnect directly without the registry:
-from openai_batch import BatchJob
+from batch_openai import BatchJob
 job = BatchJob.from_id(client, "batch_abc123")
 
 # List all tracked batches:
@@ -187,26 +187,26 @@ registry.delete("batch_abc123")
 
 ## CLI
 
-After installation, the `openai-batch` command is available for managing jobs from the terminal without writing code.
+After installation, the `batch-openai` command is available for managing jobs from the terminal without writing code.
 
 ```bash
 # List all batches tracked in the local registry (no API call)
-openai-batch list
+batch-openai list
 
 # Show live status of a specific batch
-openai-batch status batch_abc123
+batch-openai status batch_abc123
 
 # Cancel a running batch
-openai-batch cancel batch_abc123
+batch-openai cancel batch_abc123
 
 # Download results as JSONL to stdout
-openai-batch download batch_abc123
+batch-openai download batch_abc123
 
 # Download to a file
-openai-batch download batch_abc123 --output results.jsonl
+batch-openai download batch_abc123 --output results.jsonl
 
 # Use a custom registry location
-openai-batch --registry ./my_project/.batch list
+batch-openai --registry ./my_project/.batch list
 ```
 
 Commands that call the OpenAI API read `OPENAI_API_KEY` from the environment or a `.env` file. `list` reads only the local SQLite registry and requires no API key.
@@ -238,7 +238,7 @@ prob_yes = next((lp["logprob"] for lp in top_logprobs if lp["token"] == "Yes"), 
 All library exceptions extend `OpenAIBatchError`. Transient API errors — rate limits (429), server errors (5xx), connection drops, and timeouts — are **automatically retried** with exponential backoff. No configuration is needed.
 
 ```python
-from openai_batch import (
+from batch_openai import (
     OpenAIBatchError,      # base class for all library exceptions
     BatchJobError,         # batch ended in failed / expired / cancelled state
     BatchTransientError,   # retries exhausted (429 / 5xx / connection)
@@ -303,7 +303,7 @@ except OpenAIBatchError as e:
 
 | Method | Description |
 |---|---|
-| `BatchRegistry(path=None)` | Open registry. Defaults to `~/.openai_batch/`. |
+| `BatchRegistry(path=None)` | Open registry. Defaults to `~/.batch_openai/`. |
 | `.track(job)` | Save or update a job. |
 | `.get(batch_id, client)` | Reconstruct a `BatchJob`. Raises `KeyError` if not found. |
 | `.update_status(batch_id, status)` | Update stored status. |

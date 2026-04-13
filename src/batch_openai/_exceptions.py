@@ -1,5 +1,5 @@
 class OpenAIBatchError(Exception):
-    """Base class for all openai-batch library errors."""
+    """Base class for all batch-openai library errors."""
 
 
 class BatchTransientError(OpenAIBatchError):

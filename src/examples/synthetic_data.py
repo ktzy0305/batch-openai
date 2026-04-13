@@ -14,7 +14,7 @@ from dotenv import load_dotenv
 from openai import OpenAI
 from pydantic import BaseModel, ConfigDict, Field
 
-from openai_batch import BatchRequestBuilder
+from batch_openai import BatchRequestBuilder
 
 MODEL = "gpt-4o-mini"
 N_PROFILES = 10

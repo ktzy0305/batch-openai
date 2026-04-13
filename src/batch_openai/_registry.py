@@ -8,11 +8,11 @@ from pathlib import Path
 
 from openai import OpenAI
 
-from openai_batch._job import BatchJob
+from batch_openai._job import BatchJob
 
 logger = logging.getLogger(__name__)
 
-_DEFAULT_DIR = Path.home() / ".openai_batch"
+_DEFAULT_DIR = Path.home() / ".batch_openai"
 _SCHEMA = """
 CREATE TABLE IF NOT EXISTS batches (
     batch_id      TEXT PRIMARY KEY,
@@ -44,7 +44,7 @@ class BatchRegistry:
 
     Args:
         path: Directory for the registry database.
-               Defaults to ~/.openai_batch/registry.db.
+               Defaults to ~/.batch_openai/registry.db.
     """
 
     def __init__(self, path: str | Path | None = None) -> None:

@@ -1,8 +1,8 @@
-# openai-batch Development Plan
+# batch-openai Development Plan
 
 ## Goal
 
-A Python package (`openai-batch`) that eliminates the boilerplate of OpenAI's Batch API. The raw API requires ~50 lines and 7 manual steps every time; this library does it in ~10.
+A Python package (`batch-openai`) that eliminates the boilerplate of OpenAI's Batch API. The raw API requires ~50 lines and 7 manual steps every time; this library does it in ~10.
 
 ## Use Cases
 
@@ -21,7 +21,7 @@ Core lifecycle: build → submit → wait → parse.
 ### Public API
 
 ```python
-from openai_batch import BatchRequestBuilder, BatchJob, BatchResult, BatchResultItem, BatchJobError
+from batch_openai import BatchRequestBuilder, BatchJob, BatchResult, BatchResultItem, BatchJobError
 ```
 
 | Class | Responsibility |
@@ -44,7 +44,7 @@ from openai_batch import BatchRequestBuilder, BatchJob, BatchResult, BatchResult
 
 ```python
 from openai import OpenAI
-from openai_batch import BatchRequestBuilder, BatchJobError
+from batch_openai import BatchRequestBuilder, BatchJobError
 from pydantic import BaseModel
 
 client = OpenAI()
@@ -84,9 +84,9 @@ for item in result.failed:
 Persist batch/file IDs locally so jobs can be reconnected across sessions. Eliminates the `file_ids.json` / `batch_ids.json` pattern users currently manage by hand.
 
 ```python
-from openai_batch import BatchRegistry
+from batch_openai import BatchRegistry
 
-registry = BatchRegistry()            # stores to ~/.openai_batch/ by default
+registry = BatchRegistry()            # stores to ~/.batch_openai/ by default
 job = registry.get("persona generation")
 result = job.wait()
 ```
@@ -117,7 +117,7 @@ result = job.wait()            # batches.retrieve + files.content both retry
 ### Structured Exception Hierarchy
 
 ```python
-from openai_batch import (
+from batch_openai import (
     OpenAIBatchError,       # base
     BatchTransientError,    # retries exhausted (429/5xx/connection)
     BatchAuthError,         # 401 after single retry
@@ -137,21 +137,21 @@ from openai_batch import (
 
 | Feature | Status | Value |
 |---|---|---|
-| CLI (`openai-batch list/status/download/cancel`) | **Implemented** | Ops-level visibility without writing code |
+| CLI (`batch-openai list/status/download/cancel`) | **Implemented** | Ops-level visibility without writing code |
 | Async support (`await job.await_completion()`) | Planned | Better for server/notebook workflows |
 | Cost estimation before submission | Planned | Budget awareness |
 | Request deduplication by content hash | Planned | Avoid re-submitting identical requests |
 
 ### CLI — Implemented
 
-Zero-dependency command-line interface (uses stdlib `argparse`). Entry point: `openai-batch`.
+Zero-dependency command-line interface (uses stdlib `argparse`). Entry point: `batch-openai`.
 
 ```bash
-openai-batch list                          # show all tracked batches (no API call)
-openai-batch status batch_abc123           # live status from OpenAI API
-openai-batch cancel batch_abc123           # cancel a running batch
-openai-batch download batch_abc123         # JSONL to stdout
-openai-batch download batch_abc123 -o out.jsonl  # JSONL to file
+batch-openai list                          # show all tracked batches (no API call)
+batch-openai status batch_abc123           # live status from OpenAI API
+batch-openai cancel batch_abc123           # cancel a running batch
+batch-openai download batch_abc123         # JSONL to stdout
+batch-openai download batch_abc123 -o out.jsonl  # JSONL to file
 ```
 
 `tests/test_cli.py` — 10 unit tests, fully mocked.

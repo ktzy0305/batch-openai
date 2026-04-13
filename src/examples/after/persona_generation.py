@@ -1,11 +1,11 @@
 """
-Persona Generation — After (using openai-batch)
+Persona Generation — After (using batch-openai)
 ------------------------------------------------
 Generates structured user personas from forum posts using strict JSON schema output.
 This is the "after" version of docs/before/persona_generation.py.
 
 The batch lifecycle (build → submit → wait → parse) is reduced from
-~73 lines of boilerplate to ~16 using openai-batch.
+~73 lines of boilerplate to ~16 using batch-openai.
 
 Run:   python src/examples/persona_generation.py
 Needs: OPENAI_API_KEY in environment or .env file.
@@ -17,7 +17,7 @@ from dotenv import load_dotenv
 from openai import OpenAI
 from pydantic import BaseModel
 
-from openai_batch import BatchRequestBuilder
+from batch_openai import BatchRequestBuilder
 
 MODEL = "gpt-4o-mini"  # original used gpt-4o
 
