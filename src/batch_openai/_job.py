@@ -130,9 +130,9 @@ class BatchJob:
             TypeError: If the job was created with an AsyncOpenAI client. Use await_completion() instead.
             BatchJobError: If the batch reaches a terminal state other than 'completed'.
         """
-        if isinstance(self._client, AsyncOpenAI):
+        if inspect.iscoroutinefunction(self._client.batches.retrieve):
             raise TypeError(
-                "BatchJob was created with an AsyncOpenAI client. "
+                "BatchJob was created with an async client. "
                 "Use await_completion() instead of wait()."
             )
 
@@ -211,9 +211,9 @@ class BatchJob:
                        or create the job via async_submit() / async_from_id().
             BatchJobError: If the batch reaches a terminal state other than 'completed'.
         """
-        if not isinstance(self._client, AsyncOpenAI):
+        if not inspect.iscoroutinefunction(self._client.batches.retrieve):
             raise TypeError(
-                "BatchJob was created with a synchronous OpenAI client. "
+                "BatchJob was created with a synchronous client. "
                 "Use wait() instead, or create the job via async_submit() / async_from_id()."
             )
 

@@ -62,6 +62,37 @@ for item in result.failed:
     print(item.custom_id, item.error)
 ```
 
+## Async Support
+
+All sync methods have async counterparts for `asyncio` applications — no blocking of the event loop during polling or API calls:
+
+```python
+import asyncio
+from openai import AsyncOpenAI
+from batch_openai import BatchRequestBuilder
+
+async def main():
+    client = AsyncOpenAI()
+    builder = BatchRequestBuilder()
+    for i, text in enumerate(my_documents):
+        builder.add(
+            messages=[{"role": "user", "content": f"Summarise: {text}"}],
+            model="gpt-4o-mini",
+            custom_id=f"doc-{i}",
+        )
+
+    job = await builder.async_submit(client, description="async run")
+    result = await job.await_completion(
+        poll_interval=60,
+        on_progress=lambda b: print(b.status, b.request_counts.completed),
+    )
+    print(f"Succeeded: {len(result.succeeded)}  Failed: {len(result.failed)}")
+
+asyncio.run(main())
+```
+
+`on_progress` accepts both sync and async callables. See [docs/api-guide.md](docs/api-guide.md) for the full async API reference.
+
 ## Model Compatibility
 
 OpenAI model generations differ in which parameters they accept. Passing an unsupported parameter causes the batch request to fail with a `400 Bad Request` — which is **not retried** since it is a client error, not a transient one.
@@ -267,6 +298,7 @@ except OpenAIBatchError as e:
 | `.add(messages, *, custom_id, model, **params)` | Add one request. `custom_id` is auto-generated if omitted. Returns `self`. |
 | `.to_jsonl(path)` | Write all requests to a JSONL file. Returns the `Path`. |
 | `.submit(client, *, description)` | Upload + create batch. Returns `BatchJob`. |
+| `await .async_submit(client, *, description)` | Async version of `.submit()`. Requires `AsyncOpenAI` client. |
 | `len(builder)` | Number of requests accumulated so far. |
 
 ### `BatchJob`
@@ -274,11 +306,13 @@ except OpenAIBatchError as e:
 | Method / Property | Description |
 |---|---|
 | `.wait(*, poll_interval, on_progress)` | Block until terminal state. Returns `BatchResult`. Raises `BatchJobError` if not completed. |
+| `await .await_completion(*, poll_interval, on_progress)` | Async version of `.wait()`. Requires async client. Accepts sync or async `on_progress`. |
 | `.status` | Last known status (no network call). |
 | `.batch_id` | OpenAI batch ID. |
 | `.input_file_id` | Uploaded input file ID. |
 | `.description` | Description from batch metadata. |
 | `BatchJob.from_id(client, batch_id)` | Reconstruct from an existing batch ID. |
+| `await BatchJob.async_from_id(client, batch_id)` | Async version of `from_id()`. Requires `AsyncOpenAI` client. |
 
 ### `BatchResult`
 

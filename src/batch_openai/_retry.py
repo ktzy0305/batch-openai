@@ -200,6 +200,8 @@ async def async_with_retry(
                 )
             return result
 
+        except asyncio.CancelledError:
+            raise
         except Exception as exc:
             retryable, override = classify_error(exc)
             effective_max = override if override is not None else max_retries
