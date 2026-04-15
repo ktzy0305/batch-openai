@@ -1,6 +1,6 @@
 """
 Live end-to-end test for batch-openai (MVP + v1).
-Run with: python src/live_test.py
+Run with: python tests/live_test.py
 Requires OPENAI_API_KEY to be set.
 """
 

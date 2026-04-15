@@ -1,4 +1,5 @@
 import logging
+import os
 import sqlite3
 from collections.abc import Iterator
 from contextlib import contextmanager
@@ -48,7 +49,12 @@ class BatchRegistry:
     """
 
     def __init__(self, path: str | Path | None = None) -> None:
-        directory = Path(path) if path is not None else _DEFAULT_DIR
+        if path is not None:
+            directory = Path(path)
+        elif env := os.environ.get("OPENAI_BATCH_REGISTRY"):
+            directory = Path(env)
+        else:
+            directory = _DEFAULT_DIR
         directory.mkdir(parents=True, exist_ok=True)
         self._db_path = directory / "registry.db"
         with self._connect() as conn:

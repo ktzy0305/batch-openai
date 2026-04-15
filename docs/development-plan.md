@@ -152,12 +152,53 @@ batch-openai download batch_abc123 -o out.jsonl  # JSONL to file
 
 ### 1. Async Support
 
+Adds async methods to the existing `BatchRequestBuilder` and `BatchJob` classes. No separate async classes — the same builder and job objects are used for both sync and async workflows.
+
+| Sync | Async equivalent |
+|---|---|
+| `builder.submit(client)` | `await builder.async_submit(async_client)` |
+| `job.wait(...)` | `await job.await_completion(...)` |
+| `BatchJob.from_id(client, id)` | `await BatchJob.async_from_id(async_client, id)` |
+
+Example usage:
+
 ```python
-await job.await_completion(
-    poll_interval=60,
-    on_progress=lambda b: print(b.status, b.request_counts.completed),
-)
+import asyncio
+from openai import AsyncOpenAI
+from batch_openai import BatchRequestBuilder, BatchJobError
+from pydantic import BaseModel
+
+class Persona(BaseModel):
+    name: str
+    age_range: str
+
+async def main():
+    client = AsyncOpenAI()
+    builder = BatchRequestBuilder()
+
+    for post in posts:
+        builder.add(
+            messages=[{"role": "system", "content": PROMPT.format(post=post)}],
+            model="gpt-4o",
+            response_format={...},
+            custom_id=f"post-{post.id}",
+        )
+
+    job = await builder.async_submit(client, description="async persona generation")
+
+    result = await job.await_completion(
+        poll_interval=60,
+        on_progress=lambda b: print(b.status, b.request_counts.completed),
+    )
+
+    personas = result.parse(Persona)
+    for item in result.failed:
+        print(item.custom_id, item.error)
+
+asyncio.run(main())
 ```
+
+`on_progress` accepts both sync and async callables. The async path uses `asyncio.sleep` for polling so it does not block the event loop.
 
 ### 2. Cost Estimation Before Submission
 

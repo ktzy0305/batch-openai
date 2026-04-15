@@ -56,7 +56,7 @@ def _fake_file_content(jsonl_lines: list[dict]) -> MagicMock:
 
 async def test_async_fail_once_then_succeed(mocker):
     """APIConnectionError on first call; second call succeeds."""
-    mocker.patch("batch_openai._retry.asyncio.sleep")
+    mocker.patch("batch_openai._retry.asyncio.sleep", new_callable=AsyncMock)
 
     sentinel = object()
     call_count = 0
@@ -76,7 +76,7 @@ async def test_async_fail_once_then_succeed(mocker):
 
 async def test_async_rate_limit_then_succeed(mocker):
     """RateLimitError (429) on first call; second call succeeds."""
-    mocker.patch("batch_openai._retry.asyncio.sleep")
+    mocker.patch("batch_openai._retry.asyncio.sleep", new_callable=AsyncMock)
 
     sentinel = object()
     call_count = 0
@@ -96,7 +96,7 @@ async def test_async_rate_limit_then_succeed(mocker):
 
 async def test_async_internal_server_error_then_succeed(mocker):
     """InternalServerError (500) on first call; second call succeeds."""
-    mocker.patch("batch_openai._retry.asyncio.sleep")
+    mocker.patch("batch_openai._retry.asyncio.sleep", new_callable=AsyncMock)
 
     sentinel = object()
     call_count = 0
@@ -116,7 +116,7 @@ async def test_async_internal_server_error_then_succeed(mocker):
 
 async def test_async_auth_error_does_not_loop(mocker):
     """AuthenticationError (401) is retried at most once. Total calls: 2."""
-    mocker.patch("batch_openai._retry.asyncio.sleep")
+    mocker.patch("batch_openai._retry.asyncio.sleep", new_callable=AsyncMock)
 
     call_count = 0
 
@@ -133,7 +133,7 @@ async def test_async_auth_error_does_not_loop(mocker):
 
 async def test_async_bad_request_not_retried(mocker):
     """BadRequestError (400) is non-retryable — propagates on first call."""
-    sleep_mock = mocker.patch("batch_openai._retry.asyncio.sleep")
+    sleep_mock = mocker.patch("batch_openai._retry.asyncio.sleep", new_callable=AsyncMock)
 
     call_count = 0
 
@@ -156,8 +156,8 @@ async def test_async_bad_request_not_retried(mocker):
 
 async def test_await_completion_returns_result(mocker):
     """await_completion polls until 'completed' and returns a BatchResult."""
-    mocker.patch("batch_openai._job.asyncio.sleep")
-    mocker.patch("batch_openai._retry.asyncio.sleep")
+    mocker.patch("batch_openai._job.asyncio.sleep", new_callable=AsyncMock)
+    mocker.patch("batch_openai._retry.asyncio.sleep", new_callable=AsyncMock)
 
     completed_batch = _fake_batch("completed", output_file_id="file_out_1")
 
@@ -195,8 +195,8 @@ async def test_await_completion_returns_result(mocker):
 
 async def test_await_completion_raises_on_failed(mocker):
     """await_completion raises BatchJobError when batch reaches 'failed' state."""
-    mocker.patch("batch_openai._job.asyncio.sleep")
-    mocker.patch("batch_openai._retry.asyncio.sleep")
+    mocker.patch("batch_openai._job.asyncio.sleep", new_callable=AsyncMock)
+    mocker.patch("batch_openai._retry.asyncio.sleep", new_callable=AsyncMock)
 
     client = MagicMock()
     client.batches.retrieve = AsyncMock(return_value=_fake_batch("failed"))
@@ -214,8 +214,8 @@ async def test_await_completion_raises_on_failed(mocker):
 
 async def test_await_completion_calls_sync_on_progress(mocker):
     """Sync on_progress callback is called after each poll."""
-    mocker.patch("batch_openai._job.asyncio.sleep")
-    mocker.patch("batch_openai._retry.asyncio.sleep")
+    mocker.patch("batch_openai._job.asyncio.sleep", new_callable=AsyncMock)
+    mocker.patch("batch_openai._retry.asyncio.sleep", new_callable=AsyncMock)
 
     client = MagicMock()
     client.batches.retrieve = AsyncMock(return_value=_fake_batch("completed"))
@@ -240,8 +240,8 @@ async def test_await_completion_calls_sync_on_progress(mocker):
 
 async def test_await_completion_calls_async_on_progress(mocker):
     """Async on_progress callback is awaited after each poll."""
-    mocker.patch("batch_openai._job.asyncio.sleep")
-    mocker.patch("batch_openai._retry.asyncio.sleep")
+    mocker.patch("batch_openai._job.asyncio.sleep", new_callable=AsyncMock)
+    mocker.patch("batch_openai._retry.asyncio.sleep", new_callable=AsyncMock)
 
     client = MagicMock()
     client.batches.retrieve = AsyncMock(return_value=_fake_batch("completed"))
@@ -271,7 +271,7 @@ async def test_await_completion_calls_async_on_progress(mocker):
 
 async def test_async_submit_returns_batch_job(mocker):
     """async_submit uploads the JSONL file and creates a batch, returning a BatchJob."""
-    mocker.patch("batch_openai._retry.asyncio.sleep")
+    mocker.patch("batch_openai._retry.asyncio.sleep", new_callable=AsyncMock)
 
     fake_file = MagicMock()
     fake_file.id = "file_uploaded_xyz"
