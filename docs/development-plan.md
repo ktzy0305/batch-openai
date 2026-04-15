@@ -152,7 +152,6 @@ batch-openai download batch_abc123 -o out.jsonl  # JSONL to file
 
 ### 1. Async Support
 
-<<<<<<< HEAD
 Adds async methods to the existing `BatchRequestBuilder` and `BatchJob` classes. No separate async classes — the same builder and job objects are used for both sync and async workflows.
 
 | Sync | Async equivalent |
@@ -201,15 +200,6 @@ asyncio.run(main())
 
 `on_progress` accepts both sync and async callables. The async path uses `asyncio.sleep` for polling so it does not block the event loop.
 
-=======
-```python
-await job.await_completion(
-    poll_interval=60,
-    on_progress=lambda b: print(b.status, b.request_counts.completed),
-)
-```
-
->>>>>>> e55c84e (feat: async support)
 ### 2. Cost Estimation Before Submission
 
 When building a batch, add a method to estimate total cost based on input token counts and model pricing. Note that we can only reliably estimate input tokens, not output tokens, so this will be a lower bound.
