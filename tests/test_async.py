@@ -173,13 +173,7 @@ async def test_await_completion_returns_result(mocker):
     }
 
     client = MagicMock(spec=AsyncOpenAI)
-<<<<<<< HEAD
     client.batches.retrieve = AsyncMock(side_effect=[_fake_batch("in_progress"), completed_batch])
-=======
-    client.batches.retrieve = AsyncMock(
-        side_effect=[_fake_batch("in_progress"), completed_batch]
-    )
->>>>>>> 00f3a1b (chore: address documentation and typing feedback)
     client.files.content = AsyncMock(return_value=_fake_file_content([result_line]))
 
     job = BatchJob(
