@@ -219,15 +219,19 @@ batch-openai download batch_abc123 \
 
 The default registry is stored at `~/.batch_openai/registry.db` (SQLite).
 
-Override with `--registry` for project-specific isolation:
+The resolution order for the registry directory is:
+
+1. `--registry PATH` flag (highest priority)
+2. `OPENAI_BATCH_REGISTRY` environment variable
+3. `~/.batch_openai` (default)
 
 ```bash
-# Store registry alongside your project
+# Per-invocation override with --registry
 batch-openai --registry ./my_project/.batch list
 
-# Or set it via environment variable in your shell profile
+# Project-wide override via environment variable (set in shell profile or .env)
 export OPENAI_BATCH_REGISTRY=~/.batch_openai_work
 batch-openai list
 ```
 
-> **Note:** `--registry` accepts a directory path, not a file path. The `registry.db` file is created inside that directory automatically.
+> **Note:** `--registry` and `OPENAI_BATCH_REGISTRY` both accept a directory path, not a file path. The `registry.db` file is created inside that directory automatically.

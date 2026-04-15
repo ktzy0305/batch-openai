@@ -138,7 +138,10 @@ class BatchRequestBuilder:
             )
         finally:
             if tmp_path is not None:
-                os.unlink(tmp_path)
+                try:
+                    os.unlink(tmp_path)
+                except OSError:
+                    logger.warning("Failed to remove temporary JSONL file %r", tmp_path)
 
         logger.info(
             "Batch submitted: batch_id=%s input_file_id=%s n_requests=%d",
@@ -217,7 +220,10 @@ class BatchRequestBuilder:
             )
         finally:
             if tmp_path is not None:
-                os.unlink(tmp_path)
+                try:
+                    os.unlink(tmp_path)
+                except OSError:
+                    logger.warning("Failed to remove temporary JSONL file %r", tmp_path)
 
         logger.info(
             "Batch submitted: batch_id=%s input_file_id=%s n_requests=%d",

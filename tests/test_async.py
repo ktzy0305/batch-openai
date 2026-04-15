@@ -9,6 +9,7 @@ from unittest.mock import AsyncMock, MagicMock
 
 import openai
 import pytest
+from openai import AsyncOpenAI
 
 from batch_openai._builder import BatchRequestBuilder
 from batch_openai._exceptions import BatchJobError
@@ -173,7 +174,7 @@ async def test_await_completion_returns_result(mocker):
         "error": None,
     }
 
-    client = MagicMock()
+    client = MagicMock(spec=AsyncOpenAI)
     client.batches.retrieve = AsyncMock(
         side_effect=[_fake_batch("in_progress"), completed_batch]
     )
@@ -198,7 +199,7 @@ async def test_await_completion_raises_on_failed(mocker):
     mocker.patch("batch_openai._job.asyncio.sleep", new_callable=AsyncMock)
     mocker.patch("batch_openai._retry.asyncio.sleep", new_callable=AsyncMock)
 
-    client = MagicMock()
+    client = MagicMock(spec=AsyncOpenAI)
     client.batches.retrieve = AsyncMock(return_value=_fake_batch("failed"))
 
     job = BatchJob(
@@ -217,7 +218,7 @@ async def test_await_completion_calls_sync_on_progress(mocker):
     mocker.patch("batch_openai._job.asyncio.sleep", new_callable=AsyncMock)
     mocker.patch("batch_openai._retry.asyncio.sleep", new_callable=AsyncMock)
 
-    client = MagicMock()
+    client = MagicMock(spec=AsyncOpenAI)
     client.batches.retrieve = AsyncMock(return_value=_fake_batch("completed"))
     client.files.content = AsyncMock(return_value=_fake_file_content([]))
 
@@ -243,7 +244,7 @@ async def test_await_completion_calls_async_on_progress(mocker):
     mocker.patch("batch_openai._job.asyncio.sleep", new_callable=AsyncMock)
     mocker.patch("batch_openai._retry.asyncio.sleep", new_callable=AsyncMock)
 
-    client = MagicMock()
+    client = MagicMock(spec=AsyncOpenAI)
     client.batches.retrieve = AsyncMock(return_value=_fake_batch("completed"))
     client.files.content = AsyncMock(return_value=_fake_file_content([]))
 
