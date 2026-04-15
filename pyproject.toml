@@ -1,6 +1,6 @@
 [project]
 name = "batch-openai"
-version = "0.3.0"
+version = "0.4.0"
 description = "A developer-friendly helper for OpenAI's Batch API"
 readme = "README.md"
 requires-python = ">=3.11"
@@ -35,7 +35,9 @@ dev = [
     "ruff>=0.15.10",
     "pytest>=8.0",
     "pytest-mock>=3.14",
+    "pytest-asyncio>=0.24",
 ]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+asyncio_mode = "auto"

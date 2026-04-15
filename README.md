@@ -3,7 +3,7 @@
 <div>
     <img src="https://img.shields.io/badge/python-%3E%3D3.11-blue"/>
     <img src="https://img.shields.io/badge/license-MIT-green"/>
-    <!-- <img src="https://img.shields.io/badge/pypi-v0.3.0-orange"/> -->
+    <img src="https://img.shields.io/badge/pypi-v0.3.0-orange"/>
 </div>
 
 A developer-friendly Python helper for OpenAI's [Batch API](https://platform.openai.com/docs/guides/batch).

@@ -5,11 +5,11 @@ import tempfile
 from pathlib import Path
 from typing import Any
 
-from openai import OpenAI
+from openai import AsyncOpenAI, OpenAI
 
 from batch_openai._constants import DEFAULT_MODEL
 from batch_openai._job import BatchJob
-from batch_openai._retry import with_retry
+from batch_openai._retry import async_with_retry, with_retry
 
 logger = logging.getLogger(__name__)
 
@@ -125,6 +125,85 @@ class BatchRequestBuilder:
             metadata = {"description": description} if description is not None else None
 
             batch_obj = with_retry(
+                lambda: client.batches.create(
+                    input_file_id=uploaded_file.id,
+                    endpoint="/v1/chat/completions",
+                    completion_window="24h",
+                    metadata=metadata,
+                ),
+                label="batches.create",
+                max_retries=3,
+                base_delay=1.0,
+                context={"input_file_id": uploaded_file.id},
+            )
+        finally:
+            if tmp_path is not None:
+                os.unlink(tmp_path)
+
+        logger.info(
+            "Batch submitted: batch_id=%s input_file_id=%s n_requests=%d",
+            batch_obj.id,
+            uploaded_file.id,
+            len(self._requests),
+        )
+
+        return BatchJob(
+            client=client,
+            batch_id=batch_obj.id,
+            input_file_id=uploaded_file.id,
+            _batch_obj=batch_obj,
+        )
+
+    async def async_submit(
+        self,
+        client: AsyncOpenAI,
+        *,
+        description: str | None = None,
+    ) -> BatchJob:
+        """
+        Async version of submit(). Use with an AsyncOpenAI client.
+
+        Args:
+            client: An AsyncOpenAI client instance.
+            description: Optional human-readable label stored in batch metadata.
+
+        Returns:
+            BatchJob: A job handle for monitoring and retrieving results.
+                      Call await_completion() on it to poll asynchronously.
+
+        Raises:
+            openai.APIError: If the file upload or batch creation API call fails
+                after all retries are exhausted.
+            OSError: If the temporary JSONL file cannot be written.
+        """
+        logger.debug("Submitting batch of %d requests", len(self._requests))
+
+        tmp_path: str | None = None
+        try:
+            with tempfile.NamedTemporaryFile(
+                mode="w", suffix=".jsonl", encoding="utf-8", delete=False
+            ) as tmp:
+                tmp_path = tmp.name
+                for req in self._requests:
+                    tmp.write(json.dumps(req) + "\n")
+
+            with open(tmp_path, "rb") as f:
+                # Named inner function so f.seek(0) is explicit and visible on retry.
+                async def _upload() -> Any:
+                    f.seek(0)
+                    return await client.files.create(file=f, purpose="batch")
+
+                uploaded_file = await async_with_retry(
+                    _upload,
+                    label="files.create",
+                    max_retries=3,
+                    base_delay=1.0,
+                    context={"n_requests": str(len(self._requests))},
+                )
+
+            metadata = {"description": description} if description is not None else None
+
+            batch_obj = await async_with_retry(
                 lambda: client.batches.create(
                     input_file_id=uploaded_file.id,
                     endpoint="/v1/chat/completions",

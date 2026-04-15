@@ -104,7 +104,7 @@ for item in result.join(posts, key=lambda p: p.id):
 
 ## Beta (v0.3.0) — Implemented
 
-### Auto-retry on Transient API Errors
+### 1. Auto-retry on Transient API Errors
 
 All OpenAI API calls wrapped with exponential backoff + full jitter. Covers connection errors, timeouts, 429 rate limits, 5xx server errors. Auth errors (401) get one retry based on observed transient failures.
 
@@ -114,7 +114,7 @@ job = builder.submit(client)   # files.create + batches.create both retry
 result = job.wait()            # batches.retrieve + files.content both retry
 ```
 
-### Structured Exception Hierarchy
+### 2. Structured Exception Hierarchy
 
 ```python
 from batch_openai import (
@@ -127,26 +127,16 @@ from batch_openai import (
 )
 ```
 
-### Unit Test Suite
+### 3. Unit Test Suite
 
 `tests/test_retry.py` — 11 tests covering all retry scenarios. Fully mocked, no network access required.
 
----
+### 4. CLI Skeleton
 
-## Release (v1.0.0) — In Progress
+Provides ops-level visibility into batches without writing code. Uses stdlib `argparse`, zero dependencies.
 
-| Feature | Status | Value |
-|---|---|---|
-| CLI (`batch-openai list/status/download/cancel`) | **Implemented** | Ops-level visibility without writing code |
-| Async support (`await job.await_completion()`) | Planned | Better for server/notebook workflows |
-| Cost estimation before submission | Planned | Budget awareness |
-| Request deduplication by content hash | Planned | Avoid re-submitting identical requests |
-
-### CLI — Implemented
-
-Zero-dependency command-line interface (uses stdlib `argparse`). Entry point: `batch-openai`.
-
-```bash
+```python
+# Entry point: `batch-openai`
 batch-openai list                          # show all tracked batches (no API call)
 batch-openai status batch_abc123           # live status from OpenAI API
 batch-openai cancel batch_abc123           # cancel a running batch
@@ -155,3 +145,39 @@ batch-openai download batch_abc123 -o out.jsonl  # JSONL to file
 ```
 
 `tests/test_cli.py` — 10 unit tests, fully mocked.
+
+---
+
+## Beta (v0.4.0) — In Progress
+
+### 1. Async Support
+
+```python
+await job.await_completion(
+    poll_interval=60,
+    on_progress=lambda b: print(b.status, b.request_counts.completed),
+)
+```
+
+### 2. Cost Estimation Before Submission
+
+When building a batch, add a method to estimate total cost based on input token counts and model pricing. Note that we can only reliably estimate input tokens, not output tokens, so this will be a lower bound.
+
+```python
+estimated_cost = builder.estimate_cost(client)
+print(f"Estimated cost: ${estimated_cost:.2f}")
+```
+
+### 3. Request Deduplication by Content Hash
+
+When adding requests to the builder, compute a hash of the input content (e.g. messages + parameters) and check if an identical request has already been added. If so, reuse the same `custom_id` and avoid submitting duplicate requests. This is especially useful for large datasets with repeated inputs.
+
+```python
+builder.add(
+    messages=[{"role": "system", "content": PROMPT.format(post=post)}],
+    model="gpt-4o",
+    response_format={...},
+    custom_id=f"post-{post.id}",
+    deduplicate=True,  # new parameter to enable deduplication
+)
+```
