@@ -44,8 +44,8 @@ class BatchRegistry:
     originating process exits.
 
     Args:
-        path: Directory for the registry database.
-               Defaults to ~/.batch_openai/registry.db.
+        path: Optional directory path for the registry database.
+            Defaults to ~/.batch_openai or $OPENAI_BATCH_REGISTRY.
     """
 
     def __init__(self, path: str | Path | None = None) -> None:
@@ -134,9 +134,7 @@ class BatchRegistry:
             KeyError: If the batch_id is not in the registry.
         """
         with self._connect() as conn:
-            row = conn.execute(
-                "SELECT * FROM batches WHERE batch_id = ?", (batch_id,)
-            ).fetchone()
+            row = conn.execute("SELECT * FROM batches WHERE batch_id = ?", (batch_id,)).fetchone()
 
         if row is None:
             logger.warning("Batch %r not found in registry", batch_id)
@@ -152,9 +150,7 @@ class BatchRegistry:
             list[BatchRecord]: All persisted batch records.
         """
         with self._connect() as conn:
-            rows = conn.execute(
-                "SELECT * FROM batches ORDER BY created_at DESC"
-            ).fetchall()
+            rows = conn.execute("SELECT * FROM batches ORDER BY created_at DESC").fetchall()
 
         return [
             BatchRecord(
