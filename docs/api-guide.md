@@ -210,35 +210,6 @@ job = await BatchJob.async_from_id(async_client, "batch_abc123")
 result = await job.await_completion()
 ```
 
-### Async methods
-
-All sync methods have async counterparts. Use these when calling from an `asyncio` event loop — they release the event loop during polling and API calls instead of blocking.
-
-#### `.await_completion(*, poll_interval=30.0, on_progress=None) → BatchResult`
-
-Async version of `.wait()`. Requires the job to have been created via `async_submit()` or `async_from_id()` (i.e. with an `AsyncOpenAI` client). Raises `TypeError` otherwise.
-
-`on_progress` accepts both sync and async callables.
-
-```python
-result = await job.await_completion(
-    poll_interval=60,
-    on_progress=lambda b: print(b.status, b.request_counts.completed),
-)
-```
-
-#### `BatchJob.async_from_id(client, batch_id) → BatchJob` *(coroutine)*
-
-Async version of `from_id()`. Reconnect to an existing batch using an `AsyncOpenAI` client.
-
-```python
-from openai import AsyncOpenAI
-
-async_client = AsyncOpenAI()
-job = await BatchJob.async_from_id(async_client, "batch_abc123")
-result = await job.await_completion()
-```
-
 ### Properties
 
 | Property | Type | Description |
