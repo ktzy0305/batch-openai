@@ -96,6 +96,27 @@ print(job.batch_id)  # batch_abc123
 
 Internally: writes a temp JSONL file → uploads via `files.create` → calls `batches.create` → deletes temp file. All calls are retried automatically on transient errors. The file handle is seeked to 0 before each retry so the upload is always complete.
 
+### `.async_submit(client, *, description=None) → BatchJob` *(coroutine)*
+
+Async version of `.submit()`. Use with an `AsyncOpenAI` client. Returns a `BatchJob` ready for `await_completion()`.
+
+```python
+import asyncio
+from openai import AsyncOpenAI
+from batch_openai import BatchRequestBuilder
+
+async def main():
+    client = AsyncOpenAI()
+    builder = BatchRequestBuilder()
+    builder.add(messages=[{"role": "user", "content": "Summarise: ..."}], model="gpt-4o-mini")
+
+    job = await builder.async_submit(client, description="async run")
+    result = await job.await_completion(poll_interval=60)
+    print(f"{len(result.succeeded)} succeeded")
+
+asyncio.run(main())
+```
+
 ### `.to_jsonl(path) → Path`
 
 Write all accumulated requests to a JSONL file without submitting.
@@ -114,17 +135,23 @@ Number of requests accumulated so far.
 
 ## BatchJob
 
-Manages the lifecycle of a submitted batch. Returned by `builder.submit()` or `BatchJob.from_id()`.
+Manages the lifecycle of a submitted batch.
 
-```python
-job = builder.submit(client, description="my batch")
-```
+Each `BatchJob` carries an internal sync/async mode set at creation time. Sync jobs (created via `submit()` or `from_id()`) must use `wait()`; async jobs (created via `async_submit()` or `async_from_id()`) must use `await_completion()`. Calling the wrong method raises `TypeError`.
 
 ### `.wait(*, poll_interval=30.0, on_progress=None) → BatchResult`
 
 Block until the batch reaches a terminal state (`completed`, `failed`, `expired`, `cancelled`). Polls every `poll_interval` seconds.
 
+Only available on jobs created via `submit()` or `from_id()`. Raises `TypeError` if called on an async job.
+
 ```python
+from openai import OpenAI
+from batch_openai import BatchRequestBuilder
+
+client = OpenAI()
+job = BatchRequestBuilder().add(...).submit(client, description="my batch")
+
 result = job.wait(
     poll_interval=60,
     on_progress=lambda b: print(b.status, b.request_counts.completed, "/", b.request_counts.total),
@@ -137,12 +164,50 @@ Raises `BatchJobError` if the terminal status is not `"completed"`.
 
 ### `BatchJob.from_id(client, batch_id) → BatchJob`
 
-Reconstruct a `BatchJob` from an existing batch ID. Makes one API call to retrieve the current state.
+Reconstruct a sync `BatchJob` from an existing batch ID. Makes one API call to retrieve the current state.
 
 ```python
+from openai import OpenAI
+from batch_openai import BatchJob
+
+client = OpenAI()
 job = BatchJob.from_id(client, "batch_abc123")
-print(job.status)   # "completed"
-result = job.wait() # no-op if already terminal; or continues polling if still in progress
+print(job.status)
+result = job.wait()
+```
+
+### Async methods
+
+The async constructors produce async jobs. Use these when calling from an `asyncio` event loop — they yield the event loop during polling and API calls instead of blocking.
+
+#### `await builder.async_submit(client, *, description=None) → BatchJob`
+
+See [`BatchRequestBuilder.async_submit`](#async_submit) above.
+
+#### `.await_completion(*, poll_interval=30.0, on_progress=None) → BatchResult`
+
+Async version of `.wait()`. Only available on jobs created via `async_submit()` or `async_from_id()`. Raises `TypeError` if called on a sync job.
+
+`on_progress` accepts both sync and async callables.
+
+```python
+result = await job.await_completion(
+    poll_interval=60,
+    on_progress=lambda b: print(b.status, b.request_counts.completed),
+)
+```
+
+#### `await BatchJob.async_from_id(client, batch_id) → BatchJob`
+
+Reconstruct an async `BatchJob` from an existing batch ID. Requires an `AsyncOpenAI` client. The returned job must use `await_completion()`.
+
+```python
+from openai import AsyncOpenAI
+from batch_openai import BatchJob
+
+async_client = AsyncOpenAI()
+job = await BatchJob.async_from_id(async_client, "batch_abc123")
+result = await job.await_completion()
 ```
 
 ### Properties
@@ -158,7 +223,7 @@ result = job.wait() # no-op if already terminal; or continues polling if still i
 
 ## BatchResult
 
-Returned by `job.wait()`. Contains all result items (succeeded and failed).
+Returned by `job.wait()` and `await job.await_completion()`. Contains all result items (succeeded and failed).
 
 ### `.succeeded` and `.failed`
 

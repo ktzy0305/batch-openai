@@ -1,15 +1,17 @@
+import asyncio
+import inspect
 import json
 import logging
 import time
-from collections.abc import Callable
-from typing import Any
+from collections.abc import Awaitable, Callable
+from typing import Any, cast
 
-from openai import OpenAI
+from openai import AsyncOpenAI, OpenAI
 
 from batch_openai._constants import TERMINAL_STATES
 from batch_openai._exceptions import BatchJobError
 from batch_openai._result import BatchResult
-from batch_openai._retry import with_retry
+from batch_openai._retry import async_with_retry, with_retry
 
 logger = logging.getLogger(__name__)
 
@@ -19,15 +21,17 @@ class BatchJob:
 
     def __init__(
         self,
-        client: OpenAI,
+        client: OpenAI | AsyncOpenAI,
         batch_id: str,
         input_file_id: str,
         _batch_obj: Any,  # openai.types.Batch; typed as Any to avoid coupling to SDK internals
+        _is_async: bool = False,
     ) -> None:
         self._client = client
         self._batch_id = batch_id
         self._input_file_id = input_file_id
         self._batch_obj = _batch_obj
+        self._is_async = _is_async
 
     @classmethod
     def from_id(cls, client: OpenAI, batch_id: str) -> "BatchJob":
@@ -56,6 +60,26 @@ class BatchJob:
             batch_id=batch_id,
             input_file_id=batch_obj.input_file_id,
             _batch_obj=batch_obj,
+        )
+
+    @classmethod
+    async def async_from_id(cls, client: AsyncOpenAI, batch_id: str) -> "BatchJob":
+        """
+        Async version of from_id().
+        """
+        batch_obj = await async_with_retry(
+            lambda: client.batches.retrieve(batch_id),
+            label="batches.retrieve",
+            max_retries=3,
+            base_delay=1.0,
+            context={"batch_id": batch_id},
+        )
+        return cls(
+            client=client,
+            batch_id=batch_id,
+            input_file_id=batch_obj.input_file_id,
+            _batch_obj=batch_obj,
+            _is_async=True,
         )
 
     @property
@@ -106,8 +130,15 @@ class BatchJob:
             BatchResult: The parsed results of the completed batch.
 
         Raises:
+            TypeError: If the job was created with an AsyncOpenAI client. Use await_completion() instead.
             BatchJobError: If the batch reaches a terminal state other than 'completed'.
         """
+        if self._is_async:
+            raise TypeError(
+                "BatchJob was created with an async client. "
+                "Use await_completion() instead of wait()."
+            )
+
         logger.debug("Waiting for batch %r, poll_interval=%ss", self._batch_id, poll_interval)
 
         while True:
@@ -151,6 +182,90 @@ class BatchJob:
             error_file_id = self._batch_obj.error_file_id  # capture before lambda
             errors = with_retry(
                 lambda: self._client.files.content(error_file_id),
+                label="files.content[errors]",
+                max_retries=3,
+                base_delay=1.0,
+                context={"batch_id": self._batch_id, "file_id": error_file_id},
+            )
+            lines += [json.loads(row) for row in errors.text.strip().splitlines() if row]
+
+        return BatchResult._from_jsonl_lines(lines)
+
+    async def await_completion(
+        self,
+        *,
+        poll_interval: float = 30.0,
+        on_progress: Callable[[Any], None | Awaitable[None]] | None = None,
+    ) -> BatchResult:
+        """
+        Async version of wait(). Requires the job to have been created with an AsyncOpenAI client
+        (via async_submit() or async_from_id()).
+
+        Args:
+            poll_interval: Seconds between status checks.
+            on_progress: Optional callback invoked after each poll with the raw OpenAI Batch
+                         object. Accepts both sync and async callables.
+
+        Returns:
+            BatchResult: The parsed results of the completed batch.
+
+        Raises:
+            TypeError: If the job was created with a sync OpenAI client. Use wait() instead,
+                       or create the job via async_submit() / async_from_id().
+            BatchJobError: If the batch reaches a terminal state other than 'completed'.
+        """
+        if not self._is_async:
+            raise TypeError(
+                "BatchJob was created with a synchronous client. "
+                "Use wait() instead, or create the job via async_submit() / async_from_id()."
+            )
+
+        client = cast(AsyncOpenAI, self._client)
+        logger.debug("Async waiting for batch %r, poll_interval=%ss", self._batch_id, poll_interval)
+
+        while True:
+            self._batch_obj = await async_with_retry(
+                lambda: client.batches.retrieve(self._batch_id),
+                label="batches.retrieve",
+                max_retries=3,
+                base_delay=1.0,
+                context={"batch_id": self._batch_id},
+            )
+            logger.debug("Batch %r status=%r", self._batch_id, self._batch_obj.status)
+
+            if on_progress is not None:
+                result = on_progress(self._batch_obj)
+                if inspect.isawaitable(result):
+                    await result
+
+            if self._batch_obj.status in TERMINAL_STATES:
+                break
+
+            await asyncio.sleep(poll_interval)
+
+        logger.info("Batch %r reached terminal status %r", self._batch_id, self._batch_obj.status)
+
+        if self._batch_obj.status != "completed":
+            logger.error("Batch %r failed with status %r", self._batch_id, self._batch_obj.status)
+            raise BatchJobError(self._batch_obj.status, self._batch_id)
+
+        lines: list[dict[str, Any]] = []
+
+        if self._batch_obj.output_file_id is not None:
+            output_file_id = self._batch_obj.output_file_id  # capture before lambda
+            output = await async_with_retry(
+                lambda: client.files.content(output_file_id),
+                label="files.content[output]",
+                max_retries=3,
+                base_delay=1.0,
+                context={"batch_id": self._batch_id, "file_id": output_file_id},
+            )
+            lines += [json.loads(row) for row in output.text.strip().splitlines() if row]
+
+        if self._batch_obj.error_file_id is not None:
+            error_file_id = self._batch_obj.error_file_id  # capture before lambda
+            errors = await async_with_retry(
+                lambda: client.files.content(error_file_id),
                 label="files.content[errors]",
                 max_retries=3,
                 base_delay=1.0,

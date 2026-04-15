@@ -124,7 +124,7 @@ def main() -> None:
         "--registry",
         metavar="PATH",
         default=None,
-        help="Registry directory (default: ~/.batch_openai)",
+        help="Registry directory (default: $OPENAI_BATCH_REGISTRY or ~/.batch_openai)",
     )
 
     sub = parser.add_subparsers(dest="command", required=True)

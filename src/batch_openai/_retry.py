@@ -1,7 +1,8 @@
+import asyncio
 import logging
 import random
 import time
-from collections.abc import Callable
+from collections.abc import Awaitable, Callable
 from typing import Any, TypeVar
 
 import openai
@@ -41,11 +42,14 @@ def classify_error(exc: Exception) -> tuple[bool, int | None]:
         return True, 1
 
     # Permanent client errors — do not retry
-    if isinstance(exc, (
-        openai.BadRequestError,        # 400
-        openai.PermissionDeniedError,  # 403
-        openai.NotFoundError,          # 404
-    )):
+    if isinstance(
+        exc,
+        (
+            openai.BadRequestError,  # 400
+            openai.PermissionDeniedError,  # 403
+            openai.NotFoundError,  # 404
+        ),
+    ):
         return False, None
 
     # Unknown error — do not retry
@@ -63,7 +67,7 @@ def _backoff_seconds(attempt: int, base_delay: float) -> float:
     Returns:
         float: Seconds to sleep before the next attempt.
     """
-    return min(base_delay * (2 ** attempt), 60.0) + random.uniform(0, 1)
+    return min(base_delay * (2**attempt), 60.0) + random.uniform(0, 1)
 
 
 def with_retry(
@@ -147,4 +151,90 @@ def with_retry(
                 ctx,
             )
             time.sleep(delay)
+            attempt += 1
+
+
+async def async_with_retry(
+    fn: Callable[[], Awaitable[T]],
+    *,
+    label: str,
+    max_retries: int = 3,
+    base_delay: float = 1.0,
+    context: dict[str, Any] | None = None,
+) -> T:
+    """
+    Async version of with_retry().
+
+    Args:
+        fn: Zero-argument async callable wrapping the API call. Must be safe to call
+            multiple times (i.e. idempotent, or caller handles seek-reset etc.).
+        label: Human-readable name for log messages (e.g. "files.create").
+        max_retries: Maximum retry attempts for standard transient errors.
+            Auth errors (401) are always capped at 1 regardless of this value.
+        base_delay: Base delay in seconds for backoff calculation.
+        context: Optional dict of identifiers for structured diagnostics
+            (e.g. {"batch_id": "batch_abc", "file_id": "file_xyz"}).
+
+    Returns:
+        The return value of await fn() on success.
+
+    Raises:
+        openai.APIError: Re-raised after retries are exhausted, or immediately
+            for non-retryable errors.
+        Any non-openai exception from await fn() propagates immediately without retry.
+    """
+    ctx = context or {}
+    attempt = 0
+
+    while True:
+        try:
+            logger.debug("API call: label=%r attempt=%d context=%r", label, attempt, ctx)
+            result = await fn()
+            if attempt > 0:
+                logger.info(
+                    "API call succeeded after %d %s: label=%r context=%r",
+                    attempt,
+                    "retry" if attempt == 1 else "retries",
+                    label,
+                    ctx,
+                )
+            return result
+
+        except asyncio.CancelledError:
+            raise
+        except Exception as exc:
+            retryable, override = classify_error(exc)
+            effective_max = override if override is not None else max_retries
+
+            status_code: int | None = getattr(exc, "status_code", None)
+            request_id: str | None = getattr(exc, "request_id", None)
+
+            if not retryable or attempt >= effective_max:
+                logger.error(
+                    "API call failed: label=%r attempt=%d exc_type=%s "
+                    "status_code=%r request_id=%r message=%r context=%r",
+                    label,
+                    attempt,
+                    type(exc).__name__,
+                    status_code,
+                    request_id,
+                    str(exc),
+                    ctx,
+                )
+                raise
+
+            delay = _backoff_seconds(attempt, base_delay)
+            logger.warning(
+                "API call transient failure, retrying: label=%r attempt=%d/%d "
+                "exc_type=%s status_code=%r request_id=%r delay=%.2fs context=%r",
+                label,
+                attempt,
+                effective_max,
+                type(exc).__name__,
+                status_code,
+                request_id,
+                delay,
+                ctx,
+            )
+            await asyncio.sleep(delay)
             attempt += 1
