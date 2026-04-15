@@ -237,6 +237,7 @@ class BatchRequestBuilder:
             batch_id=batch_obj.id,
             input_file_id=uploaded_file.id,
             _batch_obj=batch_obj,
+            _is_async=True,
         )
 
     def __len__(self) -> int:

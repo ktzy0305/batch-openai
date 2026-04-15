@@ -25,11 +25,13 @@ class BatchJob:
         batch_id: str,
         input_file_id: str,
         _batch_obj: Any,  # openai.types.Batch; typed as Any to avoid coupling to SDK internals
+        _is_async: bool = False,
     ) -> None:
         self._client = client
         self._batch_id = batch_id
         self._input_file_id = input_file_id
         self._batch_obj = _batch_obj
+        self._is_async = _is_async
 
     @classmethod
     def from_id(cls, client: OpenAI, batch_id: str) -> "BatchJob":
@@ -77,6 +79,7 @@ class BatchJob:
             batch_id=batch_id,
             input_file_id=batch_obj.input_file_id,
             _batch_obj=batch_obj,
+            _is_async=True,
         )
 
     @property
@@ -130,7 +133,7 @@ class BatchJob:
             TypeError: If the job was created with an AsyncOpenAI client. Use await_completion() instead.
             BatchJobError: If the batch reaches a terminal state other than 'completed'.
         """
-        if inspect.iscoroutinefunction(self._client.batches.retrieve):
+        if self._is_async:
             raise TypeError(
                 "BatchJob was created with an async client. "
                 "Use await_completion() instead of wait()."
@@ -211,7 +214,7 @@ class BatchJob:
                        or create the job via async_submit() / async_from_id().
             BatchJobError: If the batch reaches a terminal state other than 'completed'.
         """
-        if not inspect.iscoroutinefunction(self._client.batches.retrieve):
+        if not self._is_async:
             raise TypeError(
                 "BatchJob was created with a synchronous client. "
                 "Use wait() instead, or create the job via async_submit() / async_from_id()."

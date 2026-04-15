@@ -185,6 +185,7 @@ async def test_await_completion_returns_result(mocker):
         batch_id="batch_test_123",
         input_file_id="file_input_abc",
         _batch_obj=_fake_batch("in_progress"),
+        _is_async=True,
     )
 
     result = await job.await_completion(poll_interval=0)
@@ -207,6 +208,7 @@ async def test_await_completion_raises_on_failed(mocker):
         batch_id="batch_test_123",
         input_file_id="file_input_abc",
         _batch_obj=_fake_batch("in_progress"),
+        _is_async=True,
     )
 
     with pytest.raises(BatchJobError):
@@ -232,6 +234,7 @@ async def test_await_completion_calls_sync_on_progress(mocker):
         batch_id="batch_test_123",
         input_file_id="file_input_abc",
         _batch_obj=_fake_batch("in_progress"),
+        _is_async=True,
     )
 
     await job.await_completion(poll_interval=0, on_progress=on_progress)
@@ -258,6 +261,7 @@ async def test_await_completion_calls_async_on_progress(mocker):
         batch_id="batch_test_123",
         input_file_id="file_input_abc",
         _batch_obj=_fake_batch("in_progress"),
+        _is_async=True,
     )
 
     await job.await_completion(poll_interval=0, on_progress=on_progress)
