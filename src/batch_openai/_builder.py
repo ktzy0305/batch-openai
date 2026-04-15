@@ -220,10 +220,14 @@ class BatchRequestBuilder:
             )
         finally:
             if tmp_path is not None:
+<<<<<<< HEAD
                 try:
                     os.unlink(tmp_path)
                 except OSError:
                     logger.warning("Failed to remove temporary JSONL file %r", tmp_path)
+=======
+                os.unlink(tmp_path)
+>>>>>>> e55c84e (feat: async support)
 
         logger.info(
             "Batch submitted: batch_id=%s input_file_id=%s n_requests=%d",
@@ -237,7 +241,10 @@ class BatchRequestBuilder:
             batch_id=batch_obj.id,
             input_file_id=uploaded_file.id,
             _batch_obj=batch_obj,
+<<<<<<< HEAD
             _is_async=True,
+=======
+>>>>>>> e55c84e (feat: async support)
         )
 
     def __len__(self) -> int:

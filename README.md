@@ -3,7 +3,11 @@
 <div>
     <img src="https://img.shields.io/badge/python-%3E%3D3.11-blue"/>
     <img src="https://img.shields.io/badge/license-MIT-green"/>
+<<<<<<< HEAD
     <img src="https://img.shields.io/pypi/v/batch-openai"/>
+=======
+    <img src="https://img.shields.io/badge/pypi-v0.3.0-orange"/>
+>>>>>>> e55c84e (feat: async support)
 </div>
 
 A developer-friendly Python helper for OpenAI's [Batch API](https://platform.openai.com/docs/guides/batch).
