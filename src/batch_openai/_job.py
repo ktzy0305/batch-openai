@@ -1,16 +1,9 @@
 import asyncio
-<<<<<<< HEAD
 import inspect
 import json
 import logging
 import time
 from collections.abc import Awaitable, Callable
-=======
-import json
-import logging
-import time
-from collections.abc import Callable
->>>>>>> e55c84e (feat: async support)
 from typing import Any, cast
 
 from openai import AsyncOpenAI, OpenAI
@@ -86,10 +79,7 @@ class BatchJob:
             batch_id=batch_id,
             input_file_id=batch_obj.input_file_id,
             _batch_obj=batch_obj,
-<<<<<<< HEAD
             _is_async=True,
-=======
->>>>>>> e55c84e (feat: async support)
         )
 
     @property
@@ -205,7 +195,6 @@ class BatchJob:
         self,
         *,
         poll_interval: float = 30.0,
-<<<<<<< HEAD
         on_progress: Callable[[Any], None | Awaitable[None]] | None = None,
     ) -> BatchResult:
         """
@@ -234,20 +223,6 @@ class BatchJob:
         client = cast(AsyncOpenAI, self._client)
         logger.debug("Async waiting for batch %r, poll_interval=%ss", self._batch_id, poll_interval)
 
-=======
-        on_progress: Callable[[Any], None] | None = None,
-    ) -> BatchResult:
-        """
-        Async version of wait().
-        """
-        logger.debug("Async waiting for batch %r, poll_interval=%ss", self._batch_id, poll_interval)
-
-        # Cast to AsyncOpenAI for type checking;
-        # will work at runtime since AsyncOpenAI and OpenAI share the same method signatures
-        # for batches.retrieve and files.content.
-        client = cast(AsyncOpenAI, self._client)  # type: ignore[assignment];
-
->>>>>>> e55c84e (feat: async support)
         while True:
             self._batch_obj = await async_with_retry(
                 lambda: client.batches.retrieve(self._batch_id),
@@ -260,11 +235,7 @@ class BatchJob:
 
             if on_progress is not None:
                 result = on_progress(self._batch_obj)
-<<<<<<< HEAD
                 if inspect.isawaitable(result):
-=======
-                if asyncio.iscoroutine(result):
->>>>>>> e55c84e (feat: async support)
                     await result
 
             if self._batch_obj.status in TERMINAL_STATES:
