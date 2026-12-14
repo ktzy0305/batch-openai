@@ -39,12 +39,22 @@ jobs:
       name: pypi
       url: https://pypi.org/project/batch-openai/
     permissions:
-      contents: write   # push the version-bump commit, tag and GitHub Release
+      contents: read    # pushes use the release App's token, not GITHUB_TOKEN
       id-token: write   # PyPI Trusted Publishing (if you switch off the API token)
     steps:
+      # Short-lived (1h) token from the release GitHub App, which is on the
+      # main-branch-protection ruleset bypass list so it can push the bump commit.
+      - name: Generate release token
+        id: app-token
+        uses: actions/create-github-app-token@v2
+        with:
+          app-id: ${{ vars.RELEASE_APP_ID }}
+          private-key: ${{ secrets.RELEASE_APP_PRIVATE_KEY }}
+
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0   # semantic-release needs full history + tags
+          token: ${{ steps.app-token.outputs.token }}
 
       # Make sure we release exactly the commit that triggered this run.
       - name: Pin to triggering commit
@@ -61,10 +71,13 @@ jobs:
       - name: Semantic release (bump, changelog, commit, tag, GitHub Release)
         id: semrel
         env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_TOKEN: ${{ steps.app-token.outputs.token }}
         run: |
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          # Attribute the release commit to the App's bot account.
+          BOT_NAME="${{ steps.app-token.outputs.app-slug }}[bot]"
+          BOT_ID=$(gh api "/users/${BOT_NAME}" --jq .id)
+          git config user.name "$BOT_NAME"
+          git config user.email "${BOT_ID}+${BOT_NAME}@users.noreply.github.com"
           uvx --from "python-semantic-release~=10.0" semantic-release -v version
           TAG=$(git tag --points-at HEAD | grep '^v' || true)
           if [ -n "$TAG" ]; then
@@ -79,7 +92,7 @@ jobs:
       - name: Upload dist to GitHub Release
         if: steps.semrel.outputs.released == 'true'
         env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_TOKEN: ${{ steps.app-token.outputs.token }}
         run: uvx --from "python-semantic-release~=10.0" semantic-release publish --tag "${{ steps.semrel.outputs.tag }}"
 
       - name: Publish to PyPI
