@@ -1,6 +1,6 @@
 [project]
 name = "batch-openai"
-version = "0.4.0"
+version = "0.4.1"
 description = "A developer-friendly helper for OpenAI's Batch API"
 readme = "README.md"
 requires-python = ">=3.11"
