@@ -20,6 +20,7 @@ class BatchRequestBuilder:
     def __init__(self) -> None:
         self._requests: list[dict[str, Any]] = []
         self._counter: int = 0
+        self._custom_ids: set[str] = set()
 
     def add(
         self,
@@ -41,11 +42,20 @@ class BatchRequestBuilder:
 
         Returns:
             BatchRequestBuilder: Returns self for optional chaining.
+
+        Raises:
+            ValueError: If custom_id has already been added to this builder.
         """
         if custom_id is None:
             custom_id = f"request-{self._counter:04d}"
+            while custom_id in self._custom_ids:
+                self._counter += 1
+                custom_id = f"request-{self._counter:04d}"
+        elif custom_id in self._custom_ids:
+            raise ValueError(f"Duplicate custom_id {custom_id!r}; custom_ids must be unique")
 
         self._counter += 1
+        self._custom_ids.add(custom_id)
 
         body: dict[str, Any] = {"model": model, "messages": messages, **openai_params}
 
