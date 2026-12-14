@@ -1,8 +1,14 @@
-name: Publish to PyPI
+name: Release
 
 on:
-  release:
-    types: [published]
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+# Never run two releases at once; queue instead of cancelling a half-done release.
+concurrency:
+  group: release
+  cancel-in-progress: false
 
 jobs:
   test:
@@ -25,18 +31,34 @@ jobs:
       - name: Run tests
         run: uv run pytest tests/ --ignore=tests/live_test.py -v
 
-  publish:
-    name: Build and publish to PyPI
+  release:
+    name: Version, tag and publish
     needs: test
     runs-on: ubuntu-latest
     environment:
       name: pypi
       url: https://pypi.org/project/batch-openai/
     permissions:
-      id-token: write  # Required for PyPI Trusted Publishing
-      contents: read
+      contents: read    # pushes use the release App's token, not GITHUB_TOKEN
+      id-token: write   # PyPI Trusted Publishing (if you switch off the API token)
     steps:
+      # Short-lived (1h) token from the release GitHub App, which is on the
+      # main-branch-protection ruleset bypass list so it can push the bump commit.
+      - name: Generate release token
+        id: app-token
+        uses: actions/create-github-app-token@v2
+        with:
+          app-id: ${{ vars.RELEASE_APP_ID }}
+          private-key: ${{ secrets.RELEASE_APP_PRIVATE_KEY }}
+
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0   # semantic-release needs full history + tags
+          token: ${{ steps.app-token.outputs.token }}
+
+      # Make sure we release exactly the commit that triggered this run.
+      - name: Pin to triggering commit
+        run: git reset --hard ${{ github.sha }}
 
       - name: Install uv
         uses: astral-sh/setup-uv@v5
@@ -46,21 +68,35 @@ jobs:
         with:
           python-version: "3.11"
 
-      - name: Verify release tag matches package version
+      - name: Semantic release (bump, changelog, commit, tag, GitHub Release)
+        id: semrel
+        env:
+          GH_TOKEN: ${{ steps.app-token.outputs.token }}
         run: |
-          PKG_VERSION=$(python3 -c "import tomllib; print(tomllib.load(open('pyproject.toml','rb'))['project']['version'])")
-          RELEASE_TAG="${{ github.ref_name }}"
-          EXPECTED_TAG="v${PKG_VERSION}"
-          if [ "$RELEASE_TAG" != "$EXPECTED_TAG" ]; then
-            echo "Error: release tag '$RELEASE_TAG' does not match package version '$EXPECTED_TAG'"
-            exit 1
+          # Attribute the release commit to the App's bot account.
+          BOT_NAME="${{ steps.app-token.outputs.app-slug }}[bot]"
+          BOT_ID=$(gh api "/users/${BOT_NAME}" --jq .id)
+          git config user.name "$BOT_NAME"
+          git config user.email "${BOT_ID}+${BOT_NAME}@users.noreply.github.com"
+          uvx --from "python-semantic-release~=10.0" semantic-release -v version
+          TAG=$(git tag --points-at HEAD | grep '^v' || true)
+          if [ -n "$TAG" ]; then
+            echo "released=true" >> "$GITHUB_OUTPUT"
+            echo "tag=$TAG" >> "$GITHUB_OUTPUT"
+            echo "Released $TAG"
+          else
+            echo "released=false" >> "$GITHUB_OUTPUT"
+            echo "No feat/fix/breaking commits since last release; nothing to publish."
           fi
-          echo "Version check passed: $RELEASE_TAG"
 
-      - name: Build package
-        run: uv build
+      - name: Upload dist to GitHub Release
+        if: steps.semrel.outputs.released == 'true'
+        env:
+          GH_TOKEN: ${{ steps.app-token.outputs.token }}
+        run: uvx --from "python-semantic-release~=10.0" semantic-release publish --tag "${{ steps.semrel.outputs.tag }}"
 
       - name: Publish to PyPI
+        if: steps.semrel.outputs.released == 'true'
         uses: pypa/gh-action-pypi-publish@release/v1
         with:
           password: ${{ secrets.PYPI_API_TOKEN }}
